@@ -7,7 +7,7 @@ iOS bu karta göre yazılır. Backend `OffersAndChatApiTests` içinde test ediyo
 - Cevap 200: `{ "id": "...", "stage": "PickedUp" }`. Sıra: `NotStarted → PickedUp (yük alındı) → InTransit (yolda) → Delivered (teslim edildi)`. Atlama ve geri alma yok.
 - 404: teklif yok ya da başkasının. 403: Yük Veren. 409: iş kabul edilmemiş ya da zaten `Delivered`.
 - Aşama `GET /offers/mine` (Taşımacı) ve `GET /offers/history` (Yük Veren) satırlarında `stage` alanıyla gelir.
-- **Kural:** `POST /offers/{id}/complete` ("İşi bitir") yalnız `Delivered` aşamasından sonra çalışır, öncesinde 409 "Önce yük teslim edilmeli."
+- **Kural:** `POST /offers/{id}/complete` ("İşi bitir") yalnız `Delivered` aşamasından sonra çalışır, öncesinde 409 "Önce yük teslim edilmeli." Teslimden sonra işi **Yük Veren** bitirir; Taşımacı ancak 72 saat onay gelmezse bitirebilir (öncesinde 409). `GET /offers/mine` satırındaki `canComplete` bunu söyler.
 
 ## 2. Puan ve yorum
 `POST /offers/{offerId}/review` (yalnız **Yük Veren**)

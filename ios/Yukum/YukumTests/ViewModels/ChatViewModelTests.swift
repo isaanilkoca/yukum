@@ -101,7 +101,8 @@ struct ChatViewModelTests {
         #expect(ctx("Pending").canWrite && !ctx("Pending").canComplete)
         #expect(ctx("Accepted").canWrite && !ctx("Accepted").canComplete) // kabul edildi ama teslim edilmedi: işi bitirme yok
         let delivered = ChatContext.forCarrier(Sample.carrierOffer(status: "Accepted", stage: "Delivered"))
-        #expect(delivered.canWrite && delivered.canComplete) // teslimden sonra bitirilebilir
+        #expect(delivered.canWrite && !delivered.canComplete) // teslim etti ama Yük Veren onaylamadı: kendisi bitiremez
+        #expect(ChatContext.forCarrier(Sample.carrierOffer(status: "Accepted", stage: "Delivered", canComplete: true)).canComplete) // sunucu izin verdi (72 saat doldu)
         for closed in ["Rejected", "Completed", "Cancelled"] { #expect(!ctx(closed).canWrite && !ctx(closed).canComplete) }
     }
 

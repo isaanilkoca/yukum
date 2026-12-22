@@ -9141,6 +9141,9 @@ namespace Yukum.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DecidedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly?>("EstimatedDeliveryDate")
                         .HasColumnType("date");
 

@@ -30,12 +30,13 @@ struct ChatContext: Hashable {
     var otherUserId: String? = nil // 15 Kasım: karşı tarafın numarası → "⋯" menüsünde Engelle / Şikâyet Et (Views/SafetyViews) | nil: menüde çıkmaz
     var canReview = false // işi bitirince puan sayfası açılsın mı | yalnız Yük Veren tarafında true | var + varsayılan değer: eski kurucular (canReview yazmayanlar) bozulmaz
 
-    // Taşımacı kendi teklifinin sohbetini açıyor (Tekliflerim): yazı yalnız bekleyen ve kabul edilende, bitirme yalnız kabul edilende
+    // Taşımacı kendi teklifinin sohbetini açıyor (Tekliflerim): yazı yalnız bekleyen ve kabul edilende, bitirme yalnız Yük Veren 72 saat onaylamazsa
     // ⮕ ZİNCİR: Taşımacı kendi teklifinin sohbetini açıyor ← MyOffersViewModel.openChat(_:) ← Views/MyOffersView "Sohbet" düğmesi
     // ⮕ KULLANIM [forCarrier]: çağırır: MyOffersViewModel › openChat(), ChatViewModelTests (test)
     static func forCarrier(_ offer: CarrierOffer) -> ChatContext { // static [SWIFT]: türün kendisine ait (örnek üretmeden erişilir)
+        // canComplete == true: Bool? değeri nil ise de false sayılır | Taşımacı kendi teslimini onaylayamaz, sunucu izin verince (72 saat) seçenek çıkar
         ChatContext(offerId: offer.id, title: offer.shipperName,
-                    canComplete: offer.status == "Accepted" && offer.stage == "Delivered", canWrite: offer.status == "Pending" || offer.status == "Accepted", otherUserId: offer.shipperId)
+                    canComplete: offer.canComplete == true, canWrite: offer.status == "Pending" || offer.status == "Accepted", otherUserId: offer.shipperId)
     }
 
     // Yük Veren, ilanına gelen BEKLEYEN bir teklifle pazarlık ediyor (Gelen Teklifler): yazılabilir, henüz bitirilemez

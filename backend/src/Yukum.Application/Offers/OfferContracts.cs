@@ -43,7 +43,8 @@ public sealed record CarrierOfferDto(Guid Id, Guid ListingId, string ListingTitl
     string ShipperName, Guid ShipperId, int WeightKg, DateOnly PickupDate, // ShipperId (15 Kasım): sohbetteki "Engelle / Şikâyet et" kimi hedefleyeceğini bilsin | varsayılansız (OpenAPI dersi)
     decimal Amount, string? Note, OfferStatus Status, bool IsNew, DateTime CreatedAt, DateTime? DecidedAt, JobStage Stage,
     CancelRequestDto? CancelRequest = null, bool MutuallyCancelled = false,
-    bool HasMessages = false); // 15 Kasım: bekleyen teklifte sohbet başladı mı → iOS "Görüşülüyor" etiketi
+    bool HasMessages = false, // 15 Kasım: bekleyen teklifte sohbet başladı mı → iOS "Görüşülüyor" etiketi
+    bool CanComplete = false); // 22 Aralık: Taşımacı işi şu an bitirebilir mi (teslimden 72 saat sonra) ⮕ DeliveryApproval
 
 /// <summary>Sorgu: Yük Veren'in karar verdiği (kabul/red) tekliflerin geçmişi (silinenler hariç).</summary>
 public sealed record GetShipperOfferHistoryQuery(Guid ShipperId);
@@ -66,7 +67,7 @@ public sealed record UnseenCountDto(int Count);
 /// <summary>Komut: Taşımacı karar bildirimlerini görüldü işaretler.</summary>
 public sealed record MarkSeenCommand(Guid CarrierId);
 
-/// <summary>Komut: kabul edilmiş işi bitir ("İşi bitir ve sil"). İki taraftan biri yapabilir; teklif ve ilan Tamamlandı olur, bitirenin geçmişinden ve mesajlarından silinir.</summary>
+/// <summary>Komut: kabul edilmiş işi bitir ("İşi bitir ve sil"). Yük Veren teslimden sonra, Taşımacı ancak 72 saat onay gelmezse yapabilir; teklif ve ilan Tamamlandı olur, bitirenin geçmişinden ve mesajlarından silinir.</summary>
 public sealed record CompleteOfferCommand(Guid OfferId, Guid UserId);
 
 // ─── Karşılıklı iptal (15 Kasım) ───

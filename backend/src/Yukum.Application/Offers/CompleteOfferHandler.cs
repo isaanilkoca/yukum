@@ -19,9 +19,10 @@ public sealed class CompleteOfferHandler(
     IRepository<Message> messages,
     IRepository<Notification> notifications,
     ICarrierDirectory carriers,
-    IUnitOfWork unitOfWork) : ICommandHandler<CompleteOfferCommand, OfferDto>
+    IUnitOfWork unitOfWork,
+    TimeProvider time) : ICommandHandler<CompleteOfferCommand, OfferDto>
 {
-    /// <summary>Taraf olmayana 404; kabul edilmiş olmayan (bekleyen, reddedilmiş, zaten tamamlanmış) işe 409.</summary>
+    /// <summary>Taraf olmayana 404; kabul edilmiş olmayan (bekleyen, reddedilmiş, zaten tamamlanmış) işe 409; onay süresi dolmadan bitirmek isteyen Taşımacı'ya 409.</summary>
     public async Task<OfferDto> HandleAsync(CompleteOfferCommand command, CancellationToken cancellationToken = default)
     {
         var offer = await offers.GetByIdAsync(command.OfferId, asNoTracking: false, cancellationToken)
@@ -37,6 +38,9 @@ public sealed class CompleteOfferHandler(
             throw new ConflictException("Yalnız kabul edilmiş iş tamamlanabilir.");
         if (offer.Stage != JobStage.Delivered)
             throw new ConflictException("Önce yük teslim edilmeli.");   // aşama akışı: alındı → yolda → teslim edildi → ancak sonra bitir
+        // TESLİM ONAYI (22 Aralık): Taşımacı kendi teslimini kendisi onaylayamaz; Yük Veren bitirir, 72 saat yanıt yoksa Taşımacı da bitirebilir
+        if (isCarrier && !DeliveryApproval.CarrierCanComplete(offer, time.GetUtcNow().UtcDateTime))
+            throw new ConflictException("Teslimi Yük Veren onaylamalı. 72 saat içinde onaylamazsa işi sen bitirebilirsin.");
 
         // Durum iki taraf için de değişir: sohbet iki tarafta kilitlenir.
         offer.Status = OfferStatus.Completed;

@@ -26,6 +26,9 @@ public class Offer : BaseEntity
     /// <summary>İşin aşaması (yük alındı, yolda, teslim edildi). Yalnız Kabul edilmiş teklifte anlamlıdır.</summary>
     public JobStage Stage { get; set; } = JobStage.NotStarted;
 
+    /// <summary>Taşımacı'nın "Teslim ettim" dediği an (UTC); teslim edilmemiş işte boştur. Yük Veren onay süresi buradan sayılır (DeliveryApproval).</summary>
+    public DateTime? DeliveredAt { get; set; }
+
     /// <summary>Taşımacı karar bildirimini gördü mü? Karar verilince false olur ("Yeni" rozeti), taşımacı geçmişi açınca true olur.</summary>
     public bool CarrierSeen { get; set; }
 

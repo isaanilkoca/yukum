@@ -8,7 +8,7 @@ namespace Yukum.Application.Offers;
 
 /// <summary>Taşımacı'nın tüm teklifleri (bekleyen, kabul, red), yeniden eskiye. Karar bildirimi "IsNew" ile işaretlenir.</summary>
 public sealed class GetMyOffersHandler(IRepository<Offer> offers, IRepository<Listing> listings, IGeographyRepository geography, IUserDirectory users,
-    IRepository<Message> messages)
+    IRepository<Message> messages, TimeProvider time)
     : IQueryHandler<GetMyOffersQuery, IReadOnlyList<CarrierOfferDto>>
 {
     /// <summary>Yalnız jetondaki taşımacının, kendi geçmişinden silmediği teklifler döner.</summary>
@@ -26,6 +26,7 @@ public sealed class GetMyOffersHandler(IRepository<Offer> offers, IRepository<Li
         var talking = pendingIds.Count == 0 ? [] : (await messages.ListAsync(m => pendingIds.Contains(m.OfferId), asNoTracking: true, cancellationToken))
             .Select(m => m.OfferId).ToHashSet();
 
+        var now = time.GetUtcNow().UtcDateTime; // onay süresi hesabı için
         return mine.OrderByDescending(o => o.DecidedAt ?? o.CreatedAt)
             .Where(o => listingMap.ContainsKey(o.ListingId))
             .Select(o =>
@@ -35,7 +36,8 @@ public sealed class GetMyOffersHandler(IRepository<Offer> offers, IRepository<Li
                     cities[l.ToCityId], districts[l.ToDistrictId], shippers.GetValueOrDefault(l.ShipperId, "Yük Veren"), l.ShipperId,
                     l.WeightKg, l.PickupDate, o.Amount, o.Note,
                     o.Status, IsNew: o.Status != OfferStatus.Pending && !o.CarrierSeen, o.CreatedAt, o.DecidedAt, o.Stage,
-                    CancelRequestHandlers.ToDto(o, query.CarrierId), o.MutuallyCancelled, talking.Contains(o.Id));
+                    CancelRequestHandlers.ToDto(o, query.CarrierId), o.MutuallyCancelled, talking.Contains(o.Id),
+                    DeliveryApproval.CarrierCanComplete(o, now));
             }).ToList();
     }
 }

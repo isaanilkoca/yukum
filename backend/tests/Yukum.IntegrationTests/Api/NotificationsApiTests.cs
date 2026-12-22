@@ -1,3 +1,5 @@
+using Yukum.Domain.Listings;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -15,9 +17,11 @@ public class NotificationsApiTests(SqlServerFixture sql)
     private static readonly DateTimeOffset T0 = new(2026, 10, 25, 9, 0, 0, TimeSpan.Zero);
     private static int _counter;
 
+    private TestDatabase _database = null!; // StartAsync doldurur
+
     private async Task<HttpClient> StartAsync()
     {
-        var database = await sql.CreateDatabaseAsync(new FakeTimeProvider(T0));
+        var database = _database = await sql.CreateDatabaseAsync(new FakeTimeProvider(T0));
         return new YukumApiFactory()
             .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString))
             .CreateClient();
@@ -31,6 +35,16 @@ public class NotificationsApiTests(SqlServerFixture sql)
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);
         return await c.SendAsync(request);
+    }
+
+    // Onay süresi dolmuş gibi yapar (DeliveredAt 73 saat geriye alınır), sonra Taşımacı işi bitirir.
+    private async Task<HttpResponseMessage> CompleteAsCarrierAfterWindow(HttpClient c, string carrierToken, string offerId)
+    {
+        var id = Guid.Parse(offerId);
+        var past = DateTime.UtcNow.AddHours(-73);
+        await using (var db = _database.NewContext())
+            Assert.Equal(1, await db.Set<Offer>().Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.DeliveredAt, past)));
+        return await Call(c, carrierToken, HttpMethod.Post, $"/api/v1/offers/{offerId}/complete");
     }
 
     private static async Task<string> NewUser(HttpClient c, bool shipper)
@@ -91,7 +105,7 @@ public class NotificationsApiTests(SqlServerFixture sql)
         await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/advance"); // Yük Veren: yük alındı
         await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/advance");
         await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/advance");
-        await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete"); // Yük Veren: tamamlandı
+        await CompleteAsCarrierAfterWindow(c, carrier, offer); // Yük Veren: tamamlandı
         await Call(c, shipper, HttpMethod.Post, $"/api/v1/offers/{offer}/review", new { rating = 5, comment = "iyi" }); // Taşımacı: puan
 
         Assert.Equal(new[] { "ReviewReceived", "OfferAccepted" } /* aşama ve tamamlama bildirimi karşı tarafa (Yük Veren) gider */, await Types(c, carrier));

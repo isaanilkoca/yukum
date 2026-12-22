@@ -149,6 +149,12 @@ struct MyOffersView: View {
                 }
             }
 
+            // Teslim sonrası bekleme yazısı | ⮕ MyOffersViewModel.waitsForApproval | işi Yük Veren onaylar; 72 saat yanıt yoksa sohbet menüsünde "İşi Bitir" çıkar
+            if viewModel.waitsForApproval(offer) {
+                Label("Yük Veren'in onayı bekleniyor. 72 saat içinde onaylamazsa işi sohbetten sen bitirebilirsin.", systemImage: "clock")
+                    .font(.caption).foregroundStyle(palette.label.opacity(0.75))
+            }
+
             // KARŞILIKLI İPTAL (15 Kasım): açık talep varsa kart, yoksa (uygunsa) "İptal talep et"
             if let request = offer.cancelRequest {
                 CancelRequestCard(request: request, otherSide: "Yük Veren",

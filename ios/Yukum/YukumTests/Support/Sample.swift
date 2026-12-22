@@ -23,9 +23,9 @@ enum Sample {
     static func listingOffer(_ id: String = "o1", status: String = "Pending") -> ListingOffer {
         ListingOffer(id: id, carrierName: "Taşımacı", amount: 1000, note: nil, status: status, carrierId: "c1", carrierRating: 4.5, carrierRatingCount: 2)
     }
-    static func carrierOffer(_ id: String = "o1", status: String = "Pending", isNew: Bool = false, stage: String = "NotStarted") -> CarrierOffer {
+    static func carrierOffer(_ id: String = "o1", status: String = "Pending", isNew: Bool = false, stage: String = "NotStarted", canComplete: Bool? = nil) -> CarrierOffer {
         CarrierOffer(id: id, listingTitle: "İlan", fromCityName: "Mersin", toCityName: "İstanbul", amount: 1000, status: status, isNew: isNew,
-                     fromDistrictName: "Mezitli", toDistrictName: "Kadıköy", shipperName: "Yük Veren", weightKg: 1000, pickupDate: "2026-12-01", listingId: "l1", note: "not", stage: stage)
+                     fromDistrictName: "Mezitli", toDistrictName: "Kadıköy", shipperName: "Yük Veren", weightKg: 1000, pickupDate: "2026-12-01", listingId: "l1", note: "not", stage: stage, canComplete: canComplete)
     }
     static func historyOffer(_ id: String = "o1", status: String = "Accepted", stage: String = "NotStarted", reviewed: Bool = false) -> ShipperHistoryOffer {
         ShipperHistoryOffer(id: id, listingTitle: "İlan", fromCityName: "Mersin", fromDistrictName: "Mezitli", toCityName: "İstanbul", toDistrictName: "Kadıköy",

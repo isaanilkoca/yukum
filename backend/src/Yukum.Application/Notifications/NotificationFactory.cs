@@ -34,7 +34,9 @@ public static class NotificationFactory
             JobStage.InTransit => "Yük yolda",
             JobStage.Delivered => "Yük teslim edildi",
             _ => "İş güncellendi"
-        }, $"“{listing.Title}” işi için güncelleme var.", listing.Id, offerId);
+        }, stage == JobStage.Delivered
+            ? $"“{listing.Title}” işi teslim edildi olarak işaretlendi. Yükü aldıysan sohbetten \"İşi Bitir\" ile onayla."
+            : $"“{listing.Title}” işi için güncelleme var.", listing.Id, offerId);
 
     /// <summary>Karşı tarafa: iş tamamlandı.</summary>
     public static Notification JobCompleted(Guid userId, Listing listing, Guid offerId) => New(

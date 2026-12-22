@@ -113,7 +113,7 @@ public class OffersController(
     /// <summary>"İşi bitir ve sil": kabul edilmiş işi tamamlar. Teklif iki tarafta Tamamlandı olur, sohbet iki tarafta kilitlenir; bitirenin geçmişinden silinir.</summary>
     // POST /api/v1/offers/{offerId}/complete
     [HttpPost("~/api/v{version:apiVersion}/offers/{offerId:guid}/complete")]
-    [Authorize(Roles = $"{RoleNames.Shipper},{RoleNames.Carrier}")] // iki taraf da bitirebilir
+    [Authorize(Roles = $"{RoleNames.Shipper},{RoleNames.Carrier}")] // Yük Veren: teslimden sonra | Taşımacı: 72 saat onay gelmezse (kural DeliveryApproval'da)
     [ProducesResponseType<OfferDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Complete(Guid offerId, CancellationToken cancellationToken) =>
         Ok(await completeOffer.HandleAsync(new CompleteOfferCommand(offerId, CurrentUserId), cancellationToken));

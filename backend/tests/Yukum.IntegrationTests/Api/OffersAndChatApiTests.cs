@@ -1,3 +1,5 @@
+using Yukum.Domain.Listings;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -17,9 +19,11 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
     private static int _counter; // her kullanıcıya benzersiz e-posta/telefon
 
     // ---------- yardımcılar ----------
+    private TestDatabase _database = null!; // StartAsync doldurur
+
     private async Task<HttpClient> StartAsync()
     {
-        var database = await sql.CreateDatabaseAsync(new FakeTimeProvider(T0));
+        var database = _database = await sql.CreateDatabaseAsync(new FakeTimeProvider(T0));
         return new YukumApiFactory()
             .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString))
             .CreateClient();
@@ -38,6 +42,16 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);
         return await c.SendAsync(request);
+    }
+
+    // Onay süresi dolmuş gibi yapar (DeliveredAt 73 saat geriye alınır), sonra Taşımacı işi bitirir.
+    private async Task<HttpResponseMessage> CompleteAsCarrierAfterWindow(HttpClient c, string carrierToken, string offerId)
+    {
+        var id = Guid.Parse(offerId);
+        var past = DateTime.UtcNow.AddHours(-73);
+        await using (var db = _database.NewContext())
+            Assert.Equal(1, await db.Set<Offer>().Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.DeliveredAt, past)));
+        return await Call(c, carrierToken, HttpMethod.Post, $"/api/v1/offers/{offerId}/complete");
     }
 
     // Kayıt + giriş → jeton.
@@ -385,7 +399,28 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
     }
 
     [Fact]
-    public async Task Carrier_can_complete_too_and_the_shipper_sees_it_as_completed()
+    public async Task Carrier_cannot_approve_their_own_delivery_before_the_approval_window_ends()
+    {
+        var c = await StartAsync();
+        var shipper = await NewUser(c, true); var carrier = await NewUser(c, false);
+        var offer = await NewOffer(c, carrier, await NewListing(c, shipper));
+        await Call(c, shipper, HttpMethod.Post, $"/api/v1/offers/{offer}/accept");
+        await Deliver(c, carrier, offer);
+
+        var url = $"/api/v1/offers/{offer}/complete";
+        var early = await Call(c, carrier, HttpMethod.Post, url);                                    // teslimden hemen sonra: 409
+        var mine = (await Json(await Call(c, carrier, HttpMethod.Get, "/api/v1/offers/mine")))[0];
+        var byShipper = await Call(c, shipper, HttpMethod.Post, url);                                // Yük Veren beklemeden onaylar
+
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Contains("Yük Veren onaylamalı", await early.Content.ReadAsStringAsync());
+        Assert.Equal("Accepted", mine.GetProperty("status").GetString());                            // iş açık kaldı
+        Assert.False(mine.GetProperty("canComplete").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, byShipper.StatusCode);
+    }
+
+    [Fact]
+    public async Task Carrier_can_complete_after_the_approval_window_and_the_shipper_sees_it_as_completed()
     {
         var c = await StartAsync();
         var shipper = await NewUser(c, true); var carrier = await NewUser(c, false);
@@ -393,7 +428,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         await Call(c, shipper, HttpMethod.Post, $"/api/v1/offers/{offer}/accept");
 
         await Deliver(c, carrier, offer);
-        var complete = await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete");
+        var complete = await CompleteAsCarrierAfterWindow(c, carrier, offer);
         var shipperHistory = await Json(await Call(c, shipper, HttpMethod.Get, "/api/v1/offers/history"));
         var carrierMine = await Json(await Call(c, carrier, HttpMethod.Get, "/api/v1/offers/mine"));
 
@@ -477,7 +512,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         var openCancel = await Call(c, shipper, HttpMethod.Post, $"/api/v1/listings/{open}/cancel");
         var again = await Call(c, shipper, HttpMethod.Post, $"/api/v1/listings/{open}/cancel");
 
-        await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete");
+        await CompleteAsCarrierAfterWindow(c, carrier, offer);
         var afterComplete = await Call(c, shipper, HttpMethod.Post, $"/api/v1/listings/{listing}/cancel");   // tamamlanmış iş iptal edilemez
 
         Assert.Equal(HttpStatusCode.NotFound, byOther.StatusCode);
@@ -1016,7 +1051,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         var whileAssigned = await Call(c, shipper, HttpMethod.Put, $"/api/v1/listings/{assigned}", body);
 
         await Deliver(c, carrier, offer);
-        await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete");
+        await CompleteAsCarrierAfterWindow(c, carrier, offer);
         var afterComplete = await Call(c, shipper, HttpMethod.Put, $"/api/v1/listings/{assigned}", body);
 
         var removed = await NewListing(c, shipper);
@@ -1228,7 +1263,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         var carrierId = (await Json(await Call(c, shipper, HttpMethod.Get, $"/api/v1/listings/{listing}/offers")))[0].GetProperty("carrierId").GetString()!;
         await Call(c, shipper, HttpMethod.Post, $"/api/v1/offers/{offer}/accept");
         await Deliver(c, carrier, offer);
-        Assert.Equal(HttpStatusCode.OK, (await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await CompleteAsCarrierAfterWindow(c, carrier, offer)).StatusCode);
         return (offer, carrierId);
     }
 
@@ -1269,7 +1304,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
 
         var notCompleted = await Call(c, shipper, HttpMethod.Post, url, new { rating = 5 });           // tamamlanmadı: 409
         await Deliver(c, carrier, offer);
-        await Call(c, carrier, HttpMethod.Post, $"/api/v1/offers/{offer}/complete");
+        await CompleteAsCarrierAfterWindow(c, carrier, offer);
         var byOther = await Call(c, other, HttpMethod.Post, url, new { rating = 5 });                  // başkasının işi: 404
         var byCarrier = await Call(c, carrier, HttpMethod.Post, url, new { rating = 5 });              // rol: 403
         var zero = await Call(c, shipper, HttpMethod.Post, url, new { rating = 0 });                   // 400
@@ -1549,7 +1584,7 @@ public class OffersAndChatApiTests(SqlServerFixture sql)
         var carrierBlocked = await DeleteAccount(c, carrier.Token, "Abcdefg1");
 
         await Deliver(c, carrier.Token, offer);
-        await Call(c, carrier.Token, HttpMethod.Post, $"/api/v1/offers/{offer}/complete");
+        await CompleteAsCarrierAfterWindow(c, carrier.Token, offer);
         var carrierOk = await DeleteAccount(c, carrier.Token, "Abcdefg1");
         var shipperOk = await DeleteAccount(c, shipper.Token, "Abcdefg1");
 

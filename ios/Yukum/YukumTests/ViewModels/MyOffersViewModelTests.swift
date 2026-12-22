@@ -56,9 +56,17 @@ struct MyOffersViewModelTests {
 
     @Test func myOffers_openChatBuildsTheCarrierContext() {
         let vm = MyOffersViewModel(service: FakeOfferService())
-        vm.openChat(Sample.carrierOffer("o9", status: "Accepted", stage: "Delivered"))
+        vm.openChat(Sample.carrierOffer("o9", status: "Accepted", stage: "Delivered", canComplete: true))
         #expect(vm.chat?.offerId == "o9")
         #expect(vm.chat?.canComplete == true)
+    }
+
+    @Test func waitsForApproval_onlyAfterDeliveryUntilTheServerAllowsCompleting() {
+        let vm = MyOffersViewModel(service: FakeOfferService())
+        #expect(vm.waitsForApproval(Sample.carrierOffer(status: "Accepted", stage: "Delivered")))
+        #expect(!vm.waitsForApproval(Sample.carrierOffer(status: "Accepted", stage: "Delivered", canComplete: true)))
+        #expect(!vm.waitsForApproval(Sample.carrierOffer(status: "Accepted", stage: "InTransit")))
+        #expect(!vm.waitsForApproval(Sample.carrierOffer(status: "Completed", stage: "Delivered")))
     }
 
     @Test func aCancelledRequest_isNotShownAsAnError() async {

@@ -99,6 +99,11 @@ final class MyOffersViewModel {
         }
     }
 
+    // waitsForApproval: Taşımacı teslim etti, Yük Veren'in onayı bekleniyor (22 Aralık) | Views/MyOffersView bilgi yazısını bununla gösterir
+    func waitsForApproval(_ offer: CarrierOffer) -> Bool {
+        offer.status == "Accepted" && offer.stage == "Delivered" && offer.canComplete != true // != true: nil de "henüz bitiremez" sayılır
+    }
+
     // ─── KARŞILIKLI İPTAL (15 Kasım) ─── kurallar sunucuda (backend CancelRequestHandlers); burada yalnız ne zaman düğme çıkacağı
     // canRequestCancel: kabul edilmiş, teslim edilmemiş ve açık talebi olmayan iş
     func canRequestCancel(_ offer: CarrierOffer) -> Bool {
